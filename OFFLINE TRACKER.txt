@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline Finance Tracker</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f3f3;
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            background: #0d6efd;
+            padding: 15px;
+            color: white;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 20px auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        h2 {
+            margin-top: 30px;
+        }
+
+        input, select, button {
+            padding: 10px;
+            width: 100%;
+            margin-top: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background: #0d6efd;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #084dbf;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #f1f1f1;
+        }
+
+        .summary-box {
+            background: #eef6ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .delete-btn {
+            background: red;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+
+        .delete-btn:hover {
+            background: darkred;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Offline Finance Tracker</h1>
+    </header>
+
+    <div class="container">
+
+        <!-- SALARY + SAVINGS + DAYS INPUT -->
+        <h2>Your Monthly Salary</h2>
+        <input id="salary" type="number" placeholder="Enter monthly salary" oninput="updateSalary()" />
+
+        <h2>Your Savings Goal</h2>
+        <input id="savingsGoal" type="number" placeholder="Enter your desired savings" oninput="updateSavingsGoal()" />
+
+        <h2>Days Before Next Salary</h2>
+        <input id="daysBeforeSalary" type="number" placeholder="Enter number of days before salary" oninput="updateDays()" />
+
+        <h2>Add Transaction</h2>
+
+        <select id="type">
+            <option value="expense">Expense</option>
+            <option value="saving">Saving Entry</option>
+        </select>
+
+        <select id="category">
+            <option value="need">Need</option>
+            <option value="want">Want</option>
+        </select>
+
+        <input id="description" placeholder="Description" />
+        <input id="amount" type="number" placeholder="Amount" />
+
+        <button onclick="addTransaction()">Add</button>
+
+        <h2>Transactions</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th>Amount</th>
+                    <th>Delete</th>
+                </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+        </table>
+
+        <div class="summary-box">
+            <h3>Summary</h3>
+            <p><strong>Total Expenses:</strong> ₱<span id="total-expenses">0</span></p>
+            <p><strong>Total Needs:</strong> ₱<span id="total-needs">0</span></p>
+            <p><strong>Total Wants:</strong> ₱<span id="total-wants">0</span></p>
+            <p><strong>Total Savings (logged):</strong> ₱<span id="total-savings">0</span></p>
+            <p><strong>Savings Goal:</strong> ₱<span id="goal-show">0</span></p>
+
+            <h3>Money Before Salary</h3>
+            <p><strong>Remaining Spendable Money:</strong> ₱<span id="remaining-money">0</span></p>
+
+            <h3>Daily Spending Limit</h3>
+            <p><strong>You can spend per day:</strong> ₱<span id="daily-limit">0</span></p>
+        </div>
+
+    </div>
+
+    <script>
+        let transactions = JSON.parse(localStorage.getItem("financeData")) || [];
+        let salary = JSON.parse(localStorage.getItem("salary")) || 0;
+        let savingsGoal = JSON.parse(localStorage.getItem("savingsGoal")) || 0;
+        let daysBeforeSalary = JSON.parse(localStorage.getItem("daysBeforeSalary")) || 0;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("salary").value = salary;
+            document.getElementById("savingsGoal").value = savingsGoal;
+            document.getElementById("daysBeforeSalary").value = daysBeforeSalary;
+            document.getElementById("goal-show").innerText = savingsGoal.toFixed(2);
+        });
+
+        function saveData() {
+            localStorage.setItem("financeData", JSON.stringify(transactions));
+        }
+
+        function updateSalary() {
+            salary = parseFloat(document.getElementById("salary").value) || 0;
+            localStorage.setItem("salary", salary);
+            calculateRemaining();
+        }
+
+        function updateSavingsGoal() {
+            savingsGoal = parseFloat(document.getElementById("savingsGoal").value) || 0;
+            localStorage.setItem("savingsGoal", savingsGoal);
+            document.getElementById("goal-show").innerText = savingsGoal.toFixed(2);
+            calculateRemaining();
+        }
+
+        function updateDays() {
+            daysBeforeSalary = parseInt(document.getElementById("daysBeforeSalary").value) || 0;
+            localStorage.setItem("daysBeforeSalary", daysBeforeSalary);
+            calculateRemaining();
+        }
+
+        function addTransaction() {
+            const type = document.getElementById("type").value;
+            const category = document.getElementById("category").value;
+            const description = document.getElementById("description").value;
+            const amount = parseFloat(document.getElementById("amount").value);
+
+            if (!description || !amount) {
+                alert("Please fill out all fields ❗");
+                return;
+            }
+
+            transactions.push({ type, category, description, amount });
+            saveData();
+            renderTable();
+            calculateTotals();
+            calculateRemaining();
+
+            document.getElementById("description").value = "";
+            document.getElementById("amount").value = "";
+        }
+
+        function deleteTransaction(index) {
+            transactions.splice(index, 1);
+            saveData();
+            renderTable();
+            calculateTotals();
+            calculateRemaining();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById("table-body");
+            tbody.innerHTML = "";
+
+            transactions.forEach((t, index) => {
+                const row = `
+                    <tr>
+                        <td>${t.type}</td>
+                        <td>${t.category}</td>
+                        <td>${t.description}</td>
+                        <td>₱${t.amount.toFixed(2)}</td>
+                        <td><button class="delete-btn" onclick="deleteTransaction(${index})">X</button></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function calculateTotals() {
+            let expenses = 0;
+            let needs = 0;
+            let wants = 0;
+            let savings = 0;
+
+            transactions.forEach(t => {
+                if (t.type === "expense") expenses += t.amount;
+                if (t.type === "saving") savings += t.amount;
+                if (t.category === "need") needs += t.amount;
+                if (t.category === "want") wants += t.amount;
+            });
+
+            document.getElementById("total-expenses").innerText = expenses.toFixed(2);
+            document.getElementById("total-needs").innerText = needs.toFixed(2);
+            document.getElementById("total-wants").innerText = wants.toFixed(2);
+            document.getElementById("total-savings").innerText = savings.toFixed(2);
+        }
+
+        function calculateRemaining() {
+            const expenses = transactions
+                .filter(t => t.type === "expense")
+                .reduce((sum, t) => sum + t.amount, 0);
+
+            const savingsLogged = transactions
+                .filter(t => t.type === "saving")
+                .reduce((sum, t) => sum + t.amount, 0);
+
+            const spendable = salary - expenses - (savingsGoal - savingsLogged);
+
+            document.getElementById("remaining-money").innerText = spendable.toFixed(2);
+
+            if (daysBeforeSalary > 0) {
+                const daily = spendable / daysBeforeSalary;
+                document.getElementById("daily-limit").innerText = daily.toFixed(2);
+            } else {
+                document.getElementById("daily-limit").innerText = "0";
+            }
+        }
+
+        renderTable();
+        calculateTotals();
+        calculateRemaining();
+    </script>
+
+</body>
+</html>
